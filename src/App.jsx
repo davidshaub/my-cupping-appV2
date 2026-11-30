@@ -1,7 +1,7 @@
 import useSharedOutboxSync from './hooks/useSharedOutboxSync';
 import { sharedCodeFromUrl, withoutSharedLink } from './lib/sharedLink';
 import SessionEvaluation from './components/SessionEvaluation';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import Collaboration from './components/Collaboration';
 import { getCupper, getOsitoMode, getOsitoPassword, setOsitoPassword } from './lib/collaboration';
@@ -40,6 +40,7 @@ import PanelPasswordDialog from './components/PanelPasswordDialog';
 import useLotLookup from './hooks/useLotLookup';
 import useSampleLookup from './hooks/useSampleLookup';
 import { acceptsPanelPassword } from './lib/panelAccess';
+import { getAirtablePushState, setAirtablePushState, subscribeAirtablePush } from './lib/airtablePushStore';
 import { buildCuppingPushPayload, bytesToBase64, canPushSample, MAX_PUSH_PDF_BASE64, PUSH_BATCH_SIZE, toIsoDate } from './lib/airtablePush';
 import HandsLogo from '../assets/hands.png';
 import {
@@ -244,23 +245,29 @@ const App = () => {
     text: buildSessionCSV(samples, sessionStartTime, lexiconMode, activeSavedSession?.syncId || ''),
     name: csvFilename(activeSessionName)
   });
-  const [airtablePush, setAirtablePush] = useState(null);
+  // Lives in a shared store (not local state) so the progress/result toast works on every screen.
+  const airtablePush = useSyncExternalStore(subscribeAirtablePush, getAirtablePushState);
+  const setAirtablePush = setAirtablePushState;
   // A password already verified once this browser session (remembered in memory only, never on
   // disk - see getOsitoPassword) is reused silently; Osito Mode itself already required it
   // once, so asking again on every push would just be friction with no real security benefit.
   const openAirtablePush = () => {
+    if (airtablePush?.stage === 'pushing') return; // one push at a time
     if (!samples.some(canPushSample)) { setAirtablePush({ stage: 'result', results: [], none: true }); return; }
     const remembered = getOsitoPassword();
-    if (remembered) { setAirtablePush({ stage: 'pushing' }); runAirtablePush(remembered); return; }
+    if (remembered) { setAirtablePush({ stage: 'pushing', phase: 'preparing', done: 0, total: 0 }); runAirtablePush(remembered); return; }
     setAirtablePush({ stage: 'password', password: '', error: '', busy: false });
   };
   const submitAirtablePush = () => runAirtablePush(airtablePush.password);
   const runAirtablePush = password => {
-    setAirtablePush(current => (current.stage === 'pushing' ? current : { ...current, busy: true, error: '' }));
+    setAirtablePush(current => (current?.stage === 'pushing' ? current : { ...current, busy: true, error: '' }));
     (async () => {
       try {
         if (!await acceptsPanelPassword(password)) throw new Error('Incorrect Panel Report password.');
         setOsitoPassword(password);
+        const pushCount = samples.filter(canPushSample).length;
+        // From here on it runs in the background; the password dialog (if it was open) closes.
+        setAirtablePush({ stage: 'pushing', phase: 'preparing', done: 0, total: pushCount });
         const reportDate = reportDateWithCode(sessionStartTime, activeSavedSession);
         const pushable = samples.map((sample, index) => ({ sample, index })).filter(({ sample }) => canPushSample(sample));
         const usedNames = new Map();
@@ -279,6 +286,7 @@ const App = () => {
         }
         // PDFs make each request large and slow (each is uploaded to AirTable), so push in small batches.
         const outcome = [];
+        setAirtablePush(current => (current?.stage === 'pushing' ? { ...current, phase: 'uploading' } : current));
         for (let offset = 0; offset < payloadSamples.length; offset += PUSH_BATCH_SIZE) {
           const requestId = crypto.randomUUID();
           try {
@@ -294,6 +302,7 @@ const App = () => {
           }
           if (!batch) throw new Error('sharedUnavailable');
           outcome.push(...batch);
+          setAirtablePush(current => (current?.stage === 'pushing' ? { ...current, done: outcome.length } : current));
         }
         setAirtablePush({ stage: 'result', results: outcome });
       } catch (error) {
@@ -302,7 +311,7 @@ const App = () => {
         // fall back to asking again, not just show an error with no way to retry.
         if (message === 'Incorrect Panel Report password.') setOsitoPassword(null);
         setAirtablePush(current => {
-          if (current.stage !== 'pushing') return { ...current, busy: false, error: message };
+          if (current?.stage !== 'pushing') return { ...current, busy: false, error: message };
           return message === 'Incorrect Panel Report password.'
             ? { stage: 'password', password: '', error: message, busy: false }
             : { stage: 'result', results: [], failure: message };
@@ -2581,49 +2590,6 @@ const App = () => {
             onClose={() => setAirtablePush(null)}
           />
         )}
-        {airtablePush?.stage === 'pushing' && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-stone-900/60 backdrop-blur-sm p-6">
-            <div className="bg-white w-full max-w-sm rounded-[2rem] p-8 space-y-4 shadow-2xl" role="status">
-              <h3 className="text-xl font-black text-stone-900">Push to AirTable</h3>
-              <p className="text-sm text-stone-600">Pushing…</p>
-            </div>
-          </div>
-        )}
-        {airtablePush?.stage === 'result' && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-stone-900/60 backdrop-blur-sm p-6" onClick={() => setAirtablePush(null)}>
-            <div className="bg-white w-full max-w-sm rounded-[2rem] p-8 space-y-4 shadow-2xl animate-in fade-in zoom-in-95" onClick={event => event.stopPropagation()}>
-              <h3 className="text-xl font-black text-stone-900">Push to AirTable</h3>
-              {airtablePush.failure ? (
-                <p className="text-sm text-red-700" role="alert">Push failed: {airtablePush.failure}</p>
-              ) : airtablePush.none ? (
-                <p className="text-sm text-stone-600">No samples have a Sample ID filled in — nothing to push.</p>
-              ) : (
-                <ul className="text-sm text-stone-700 space-y-1">
-                  {[
-                    ['updated', 'pushed (first cupping for this Sample ID)'],
-                    ['archived', 'pushed (previous cupping and PDF moved to Historical Cuppings)'],
-                    ['filled', 'already up to date — missing PDF/Cupper added'],
-                    ['unchanged', 'already up to date — nothing to change'],
-                    ['pdfFailed', 'scores saved, but the PDF upload failed — push again to retry'],
-                    ['notFound', 'no matching Sample ID found in AirTable'],
-                    ['ambiguous', 'multiple AirTable rows matched — skipped'],
-                    ['invalid', 'invalid data — skipped'],
-                    ['error', 'failed — try again']
-                  ].map(([status, label]) => {
-                    const count = airtablePush.results.filter(r => r.status === status).length;
-                    return count ? <li key={status}><strong>{count}</strong> {label}</li> : null;
-                  })}
-                  {[...new Set(airtablePush.results.map(r => r.detail).filter(Boolean))].slice(0, 3).map(detail => (
-                    <li key={detail} className="text-xs text-red-700 break-words">Reason: {detail}</li>
-                  ))}
-                </ul>
-              )}
-              <button onClick={() => setAirtablePush(null)} className="w-full py-3 btn-stone-dark font-black text-sm uppercase tracking-widest">
-                Close
-              </button>
-            </div>
-          </div>
-        )}
         {renderSaveSessionModal()}
         {renderPdfReadyDialog()}
         <div className="max-w-[1400px] mx-auto space-y-4 pb-28 md:pb-20 report-container">
@@ -2674,10 +2640,11 @@ const App = () => {
               {ositoMode && (
                 <button
                   onClick={openAirtablePush}
-                  className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl font-bold text-stone-800 border border-stone-200 active:scale-95 text-xs"
+                  disabled={airtablePush?.stage === 'pushing'}
+                  className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl font-bold text-stone-800 border border-stone-200 active:scale-95 disabled:opacity-60 disabled:active:scale-100 text-xs"
                 >
                   <Icon name="upload" size={16} />
-                  Push to AirTable
+                  {airtablePush?.stage === 'pushing' ? 'Pushing…' : 'Push to AirTable'}
                 </button>
               )}
               <button
