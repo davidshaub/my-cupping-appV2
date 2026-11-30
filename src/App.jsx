@@ -1896,6 +1896,12 @@ const App = () => {
                          ))}
                       </div>
                       <div className="report-identity-metadata flex flex-wrap items-center gap-4 sm:gap-6 pt-2">
+                        {s.labSampleId?.trim() && (
+                          <div className="flex flex-col">
+                            <span className="text-[8px] font-black text-stone-300 uppercase tracking-widest whitespace-nowrap">{t('labSampleId')}</span>
+                            <span className="text-[12px] font-bold text-stone-600 tabular-nums">{s.labSampleId.trim()}</span>
+                          </div>
+                        )}
                         <div className="flex flex-col">
                           <span className="text-[8px] font-black text-stone-300 uppercase tracking-widest">{t('processing')}</span>
                           <span className="text-[12px] font-bold text-stone-600 uppercase">
