@@ -78,14 +78,14 @@ const drawIdentity = (pdf, sample, index, language) => {
 
 const drawRadar = (pdf, sample, language) => {
   if (sample.reportKind && (sample.reportKind === 'shared' || !sample.reportAttributesAvailable)) {
-    heading(pdf, 'Cuppers’ scores', 24, 185);
+    heading(pdf, translate(language, 'cuppersScores'), 24, 185);
     const entries = sample.reportEvaluations || [];
     entries.slice(0, 8).forEach((entry, index) => {
       const y = 214 + index * 23;
       pdf.text(entry.cupper, 28, y, { size: 9, maxWidth: 205, color: INK });
       pdf.text(entry.score == null ? '—' : entry.score.toFixed(2), 292, y, { size: 10, font: 'bold', align: 'right', color: INK });
     });
-    return entries.length > 8 ? [{ title: 'Additional cuppers', text: entries.slice(8).map(e => `${e.cupper}: ${e.score == null ? 'No score' : e.score.toFixed(2)}`).join('\n') }] : [];
+    return entries.length > 8 ? [{ title: translate(language, 'additionalCuppers'), text: entries.slice(8).map(e => `${e.cupper}: ${e.score == null ? translate(language, 'noScore') : e.score.toFixed(2)}`).join('\n') }] : [];
   }
   heading(pdf, translate(language, 'attributeMap'), 24, 185);
   if (sample.noScore) {
@@ -176,7 +176,7 @@ const sectionsForSample = (sample, language) => {
     { title: translate(language, 'fragranceAroma'), text: (notes.fragAromaTags ?? []).map((tag) => translateTag(language, tag)).join(' · ') || none },
     { title: translate(language, 'inCup'), text: (notes.inCupTags ?? []).map((tag) => translateTag(language, tag)).join(' · ') || none },
     { title: translate(language, 'negative'), text: (notes.negativeTags ?? []).map((tag) => translateTag(language, tag)).join(' · ') || none },
-    { title: sample.reportKind === 'panel' ? 'Panel observations' : translate(language, 'otherObservations'), text: [levels, notes.otherText].filter(Boolean).join('\n') || (sample.reportKind ? 'None.' : none) }
+    { title: sample.reportKind === 'panel' ? translate(language, 'panelObservations') : translate(language, 'otherObservations'), text: [levels, notes.otherText].filter(Boolean).join('\n') || (sample.reportKind ? translate(language, 'nonePeriod') : none) }
   ];
 };
 
