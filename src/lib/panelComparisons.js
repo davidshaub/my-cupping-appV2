@@ -21,6 +21,22 @@ export function planCoffeeComparisons(lines, records) {
   });
 }
 
+// Moisture and Water Activity are measurements of ONE physical sample, so a panel report may only show
+// them when every evaluation in the group is provably that same sample: all share one non-empty Lab
+// Sample ID (an Osito ID repeats across a coffee's several samples, so it proves nothing). A value is
+// shown only if every evaluation that has one agrees; otherwise it is left off.
+export function sharedLabMeasurements(evaluations) {
+  const samples = (evaluations || []).map(evaluation => evaluation?.sample);
+  if (!samples.length || samples.some(sample => !sample)) return { moisture: '', waterActivity: '' };
+  const ids = new Set(samples.map(sample => String(sample.labSampleId ?? '').trim()));
+  if (ids.size !== 1 || ids.has('')) return { moisture: '', waterActivity: '' };
+  const agreed = field => {
+    const values = new Set(samples.map(sample => String(sample[field] ?? '').trim()).filter(Boolean));
+    return values.size === 1 ? [...values][0] : '';
+  };
+  return { moisture: agreed('moisture'), waterActivity: agreed('waterActivity') };
+}
+
 // Returns { groups, warning }. Lot names and table positions are not reliable
 // identities across sessions, so evaluations with an Osito ID only ever match
 // other evaluations with the same Osito ID. Evaluations missing an Osito ID fall

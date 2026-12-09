@@ -61,3 +61,14 @@ test('a lone session without Osito IDs has nothing to pair against, so coffees s
   assert.deepEqual(result.groups.map(g=>g.ids),[['d1'],['d2']]);
   assert.equal(result.warning,'');
 });
+
+test('panel reports show Moisture/Water Activity only for evaluations of one provable Lab Sample ID', async () => {
+  const { sharedLabMeasurements } = await import('../src/lib/panelComparisons.js');
+  const ev = (labSampleId, moisture, waterActivity) => ({ sample: { labSampleId, moisture, waterActivity } });
+  assert.deepEqual(sharedLabMeasurements([ev('7385', '10.7', '0.56'), ev('7385', '10.7', '0.56')]), { moisture: '10.7', waterActivity: '0.56' });
+  assert.deepEqual(sharedLabMeasurements([ev('7385', '10.7', ''), ev('7385', '', '0.56')]), { moisture: '10.7', waterActivity: '0.56' }, 'blank on one side is fine');
+  assert.deepEqual(sharedLabMeasurements([ev('7385', '10.7', '0.56'), ev('7386', '10.7', '0.56')]), { moisture: '', waterActivity: '' }, 'different samples');
+  assert.deepEqual(sharedLabMeasurements([ev('', '10.7', '0.56'), ev('', '10.7', '0.56')]), { moisture: '', waterActivity: '' }, 'no Lab Sample ID proves nothing');
+  assert.deepEqual(sharedLabMeasurements([ev('7385', '10.7', '0.56'), { cupper: 'x' }]), { moisture: '', waterActivity: '' }, 'an evaluation without sample data');
+  assert.deepEqual(sharedLabMeasurements([ev('7385', '10.7', '0.56'), ev('7385', '11.2', '0.56')]), { moisture: '', waterActivity: '0.56' }, 'disagreeing values are left off');
+});

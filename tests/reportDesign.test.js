@@ -17,7 +17,10 @@ test('aggregate identity contains only ID, name and processing; primary metadata
   for(const kind of ['panel','shared']){
     const marks=draw(kind);
     for(const value of ['488.26','La Esperanza','Custom washed','Cupped by David, María'])assert.ok(marks.includes(value));
-    excluded.forEach(value=>assert.equal(marks.includes(value),false));
+    // Country/Type/Roast never appear on aggregate reports. Moisture and Water Activity are drawn on a PANEL
+    // report only if the report builder supplied them (it does so only for one provable Lab Sample ID), never on shared.
+    excluded.slice(0,3).forEach(value=>assert.equal(marks.includes(value),false));
+    ['0.623','11.7%'].forEach(value=>assert.equal(marks.includes(value),kind==='panel'));
   }
   const primary=draw();excluded.forEach(value=>assert.ok(primary.includes(value)));
   assert.equal(JSON.stringify(sample),original);
