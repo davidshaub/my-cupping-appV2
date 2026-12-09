@@ -27,7 +27,7 @@ function collabPut_(kind, id, data) {
 
 // Every "Shared ___" tab, and the Panel tab, store the full record as JSON in the hidden Data
 // column; these summary headers/derivers are what turn that into readable columns alongside it.
-const PANEL_SUMMARY_HEADERS = ['Date of Report', 'Report Title', 'Lots / Coffees', 'Osito IDs', 'Coffee Count'];
+const PANEL_SUMMARY_HEADERS = ['Date of Report', 'Report Title', 'Lots / Coffees', 'Osito IDs', 'Coffee Count', 'Hidden in App'];
 function panelSummary_(panel) {
   const coffees = Array.isArray(panel.coffees) ? panel.coffees : [];
   const unique = values => [...new Set(values.filter(value => typeof value === 'string' && value.trim()).map(value => value.trim()))].join('; ');
@@ -38,7 +38,9 @@ function panelSummary_(panel) {
     'Report Title': typeof panel.title === 'string' ? panel.title : '',
     'Lots / Coffees': unique(coffees.map(coffee => coffee.name || coffee.sample?.lotName)),
     'Osito IDs': unique(coffees.map(coffee => coffee.sample?.ositoId)),
-    'Coffee Count': coffees.length
+    'Coffee Count': coffees.length,
+    // Hiding a report only removes it from the app's Panel Reports list; the row and its data stay here.
+    'Hidden in App': panel.hiddenInApp ? 'Yes' : ''
   };
 }
 
@@ -106,7 +108,7 @@ const COLLAB_COLUMN_WIDTHS = {
   invites: { ID: 120, 'Session Name': 220, 'Cupping Date': 130, Mode: 80, 'Blind?': 70, Status: 80, 'Results Shared?': 120, Created: 150 },
   coffees: { ID: 170, 'Invitation Code': 110, 'Lot Name': 220, 'Osito ID': 130, Country: 110, 'Host Cupper': 140, Position: 80 },
   entries: { ID: 220, Cupper: 150, 'Invitation Code': 110, Coffee: 220, 'Osito ID': 130, Mode: 80, Revision: 70, Updated: 150 },
-  panels: { ID: 260, Cuppers: 220, 'Date of Report': 175, 'Report Title': 210, 'Lots / Coffees': 300, 'Osito IDs': 180, 'Coffee Count': 110 }
+  panels: { ID: 260, Cuppers: 220, 'Date of Report': 175, 'Report Title': 210, 'Lots / Coffees': 300, 'Osito IDs': 180, 'Coffee Count': 110, 'Hidden in App': 110 }
 };
 
 function collabWriteSummaries_(sheet, headers, kind, entries, coffeeLookup) {
@@ -310,6 +312,26 @@ function collaborationPost_(body) {
       if(['quick','full'].includes(body.defaultMode))invite.defaultMode=body.defaultMode;
       collabPut_('invites',invite.code,invite);const {hostHash,...safe}=invite;result={saved:true,invitation:safe};
     } else if(body.action==='panelLookup') result=collabLookup_(body);
+    else if(body.action==='listPanels') {
+      collabLookup_({password:body.password});
+      // Light summaries only (never the full report), newest first, skipping reports hidden in the app.
+      const panels=collabRows_('panels').filter(row=>!row.data.hiddenInApp).map(({id,data})=>{
+        const coffees=Array.isArray(data.coffees)?data.coffees:[];
+        const text=value=>typeof value==='string'?value.trim():'';
+        const unique=values=>[...new Set(values.map(text).filter(Boolean))];
+        return {id,title:text(data.title),createdAt:text(data.createdAt),coffeeCount:coffees.length,
+          names:unique(coffees.map(coffee=>coffee.name||coffee.sample?.lotName)),ositoIds:unique(coffees.map(coffee=>coffee.sample?.ositoId)),
+          cuppers:unique(coffees.flatMap(coffee=>(coffee.evaluations||[]).map(evaluation=>evaluation.cupper)))};
+      }).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+      result={panels:panels.slice(0,300)};
+    }
+    else if(body.action==='renamePanel' || body.action==='hidePanel') {
+      collabLookup_({password:body.password});
+      const row=collabRows_('panels').find(row=>row.id===body.panelId);if(!row)throw new Error('Panel report not found.');
+      if(body.action==='renamePanel'){const title=String(body.title||'').trim().slice(0,160);if(!title)throw new Error('Enter a name for this report.');row.data.title=title;}
+      else row.data.hiddenInApp=true;
+      collabPut_('panels',row.id,row.data);result={saved:true,panelId:row.id};
+    }
     else if(body.action==='savePanel' || body.action==='loadPanel') {
       collabLookup_({password:body.password});
       if(body.action==='loadPanel'){const row=collabRows_('panels').find(row=>row.id===body.panelId);if(!row)throw new Error('Panel edition not found.');result={panel:row.data};}

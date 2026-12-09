@@ -1744,6 +1744,7 @@ const App = () => {
               </button>
             </div>
             <div className="home-secondary-actions">
+              {ositoMode && <button type="button" onClick={() => setCollaboration({ initialView: 'panelList' })}><Icon name="file-text" size={16} />Panel Reports</button>}
               <button type="button" onClick={() => setCollaboration({ initialView: 'join' })}><Icon name="users" size={16} />Join a cupping</button>
               <button type="button" onClick={() => setCollaboration({ initialView: 'settings' })}><Icon name="settings" size={16} />Settings</button>
             </div>

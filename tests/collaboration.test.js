@@ -157,3 +157,27 @@ test('batch autosave validates before writing, enforces ownership/revisions and 
   b.post('updateInvitation',{code,hostToken,closed:true});
   assert.match(b.post('saveContributions',{code,guestToken,items}).collaborationError,/closed/);
 });
+
+test('Panel list shows newest first, hides hidden reports, renames, and keeps hidden reports recallable by ID',()=>{
+  const b=backend(),sample=initializeSamples(1)[0];
+  b.makeSheet('Primary',[['Sample ID','Session Code','App Data','Cupper']]);
+  const save=(title,createdAt)=>b.post('savePanel',{password:'C0ff33',panel:{title,createdAt,coffees:[{name:title+' coffee',sample:{...sample,ositoId:'414.26'},evaluations:[{cupper:'Ana'}]}]}}).collaboration.panelId;
+  const first=save('First'),second=save('Second');
+  const list=()=>b.post('listPanels',{password:'C0ff33'});
+  assert.match(b.post('listPanels',{password:'wrong'}).collaborationError,/password/);
+  assert.deepEqual(list().collaboration.panels.map(p=>p.title).sort(),['First','Second']);
+  const row=list().collaboration.panels.find(p=>p.id===first);
+  assert.deepEqual([row.coffeeCount,row.names,row.ositoIds,row.cuppers],[1,['First coffee'],['414.26'],['Ana']]);
+  assert.equal('coffees' in row,false,'summaries never include the full report');
+  assert.equal(b.post('renamePanel',{password:'C0ff33',panelId:first,title:'  Renamed  '}).collaboration.saved,true);
+  assert.ok(list().collaboration.panels.some(p=>p.title==='Renamed'));
+  assert.match(b.post('renamePanel',{password:'C0ff33',panelId:first,title:'   '}).collaborationError,/name/);
+  assert.match(b.post('hidePanel',{password:'C0ff33',panelId:'missing'}).collaborationError,/not found/);
+  assert.match(b.post('hidePanel',{password:'wrong',panelId:first}).collaborationError,/password/);
+  assert.equal(b.post('hidePanel',{password:'C0ff33',panelId:first}).collaboration.saved,true);
+  assert.deepEqual(list().collaboration.panels.map(p=>p.id),[second]);
+  assert.equal(b.post('loadPanel',{password:'C0ff33',panelId:first}).collaboration.panel.title,'Renamed','hidden reports still open by ID');
+  const {rows}=b.tables.get('Osito Panel Reports'),header=rows[0],hiddenCol=header.indexOf('Hidden in App');
+  assert.equal(rows.find(r=>r[0]===first)[hiddenCol],'Yes');assert.equal(rows.find(r=>r[0]===second)[hiddenCol],'');
+  assert.equal(rows.length,3,'no row is deleted');
+});

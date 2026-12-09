@@ -148,9 +148,18 @@ evaluations contain scored full forms. Notes are edited as a panel summary.
 
 Use **Save Panel Report** to save a fixed snapshot and obtain its **Report ID**.
 The **Recall Panel Report** button beside the composer heading opens a pop-up where
-you paste that ID to reopen the saved report. Back to app exits the composer.
+you paste that ID to reopen the saved report (use this to share a report with a
+colleague). Back to app exits the composer.
+
+In Osito Mode, the home screen has a **Panel Reports** button: a searchable list of
+saved reports (name, date, coffee count; search matches name, coffee, Osito ID, cupper)
+with **Rename** and **Remove**. Remove only sets `hiddenInApp` in the report's JSON and
+shows **Yes** in the **Hidden in App** column; the row and data stay in the sheet, and a
+hidden report still opens by its Report ID. To bring one back, clear that cell's JSON flag
+(or ask Claude). The list uses the `listPanels`, `renamePanel` and `hidePanel` actions, so
+redeploy the Apps Script after updating.
 The **Osito Panel Reports** tab shows **ID**, **Cuppers**, **Date of Report**,
-**Report Title**, **Lots / Coffees**, **Osito IDs**, and **Coffee Count**. Full JSON
+**Report Title**, **Lots / Coffees**, **Osito IDs**, **Coffee Count**, and **Hidden in App**. Full JSON
 snapshots remain in the hidden **Data** column. The date is the edition's saved time,
 displayed in the spreadsheet's timezone. Rows use a compact height and clipped text,
 with a frozen header and wider summary columns. Existing reports are backfilled
