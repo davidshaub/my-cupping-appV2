@@ -158,6 +158,11 @@ shows **Yes** in the **Hidden in App** column; the row and data stay in the shee
 hidden report still opens by its Report ID. To bring one back, clear that cell's JSON flag
 (or ask Claude). The list uses the `listPanels`, `renamePanel` and `hidePanel` actions, so
 redeploy the Apps Script after updating.
+
+The list and opened reports are cached on the device in IndexedDB (not localStorage), so they
+open instantly and refresh in the background; the cache is cleared when Osito Mode is turned
+off. A small corner pill shows when the app is waiting on Google (it appears only after about
+0.6 s) and turns amber if a background spreadsheet save fails.
 The **Osito Panel Reports** tab shows **ID**, **Cuppers**, **Date of Report**,
 **Report Title**, **Lots / Coffees**, **Osito IDs**, **Coffee Count**, and **Hidden in App**. Full JSON
 snapshots remain in the hidden **Data** column. The date is the edition's saved time,

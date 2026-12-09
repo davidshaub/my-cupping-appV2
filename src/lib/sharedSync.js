@@ -1,3 +1,5 @@
+import { trackActivity } from './activityStore.js';
+
 // Public upload endpoint; authorization stays in Google Apps Script.
 const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbw3ESzx8hPNN-2fFhIV29K62lXZVavy7dCExB7Lugy3ShIeG__hLEX5sI3stp9Kyj_Lew/exec';
 export const SYNC_API_URL = (import.meta.env?.VITE_SYNC_API_URL || DEFAULT_SYNC_URL).replace(/\/$/, '');
@@ -56,7 +58,12 @@ export const sessionChanges = (session, previousFingerprint) => {
   return { ...metadata, samples: changed, positions: Object.fromEntries(samples.map((sample, index) => [sample.syncId, index + 1])) };
 };
 
-export const saveSharedSessions = async (sessions, signal, fetcher = fetch, endpoint = SYNC_API_URL, reader = readScriptResponse) => {
+export const saveSharedSessions = (sessions, signal, fetcher = fetch, endpoint = SYNC_API_URL, reader = readScriptResponse) => trackActivity(
+  'Saving to spreadsheet',
+  () => uploadSharedSessions(sessions, signal, fetcher, endpoint, reader),
+  { reportIssueAs: 'spreadsheet-sync', shouldReport: error => error?.message !== 'sharedConflict', issueMessage: 'Couldn’t save to the spreadsheet. Your cupping is safe on this device and will retry automatically.' }
+);
+const uploadSharedSessions = async (sessions, signal, fetcher, endpoint, reader) => {
   const requestId = crypto.randomUUID();
   const body = JSON.stringify({ protocol: 2, requestId, sessions });
   if (new TextEncoder().encode(body).length > 1000000) throw new Error('sharedTooLarge');

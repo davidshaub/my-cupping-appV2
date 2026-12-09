@@ -1,48 +1,88 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { collaborationRequest } from '../lib/collaboration';
+import { panelCache } from '../lib/panelCache';
 import { filterPanelReports, panelReportDateLabel, panelReportName } from '../lib/panelReports';
 
+const PREFETCH_COUNT = 3;
+
 // Osito Mode: saved Panel Reports as a simple searchable list (name, date, coffees) - no long IDs.
+// Speed: the list and opened reports are kept on this device (panelCache), so they appear instantly and
+// refresh quietly; rename/remove update the screen at once and save in the background (undone on failure).
 export default function PanelReportsList({ password, onOpen }) {
   const [reports, setReports] = useState(null), [query, setQuery] = useState(''), [error, setError] = useState('');
   const [busyId, setBusyId] = useState(''), [renaming, setRenaming] = useState(null), [confirmHide, setConfirmHide] = useState('');
-  const live = useRef(true);
+  const live = useRef(true), edits = useRef(0), prefetching = useRef(new Set()), listRef = useRef(null);
+  listRef.current = reports;
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 
-  const request = async (action, data) => {
-    setError('');
-    try { return await collaborationRequest(action, { password, ...data }); }
-    catch (err) { if (live.current) setError(err.message || 'Something went wrong. Please try again.'); return null; }
+  const request = async (action, data, options) => {
+    try { return await collaborationRequest(action, { password, ...data }, options); }
+    catch (err) { return { failed: err.message || 'Something went wrong. Please try again.' }; }
   };
-  const refresh = async () => {
-    const result = await request('listPanels', {});
-    if (live.current && result) setReports(result.panels || []);
+
+  // Quietly warm the cache with the newest reports so opening them is instant too.
+  const prefetch = async list => {
+    for (const report of list.slice(0, PREFETCH_COUNT)) {
+      if (!live.current) return;
+      if (prefetching.current.has(report.id) || await panelCache.getPanel(report.id)) continue;
+      prefetching.current.add(report.id);
+      const result = await request('loadPanel', { panelId: report.id }, { silent: true });
+      if (result?.panel) await panelCache.setPanel(report.id, result.panel);
+    }
   };
-  useEffect(() => { refresh(); }, []);
+
+  useEffect(() => {
+    let current = true;
+    (async () => {
+      const cached = await panelCache.getList();
+      if (current && cached && listRef.current === null) setReports(cached);
+      const startedAt = edits.current;
+      const result = await request('listPanels', {});
+      if (!current || !live.current) return;
+      if (result.failed) { setError(cached ? `Couldn’t refresh the list (${result.failed}). Showing your saved copy.` : result.failed); return; }
+      setError('');
+      // If you renamed/removed something while this was loading, keep your newer on-screen list.
+      if (edits.current === startedAt) { setReports(result.panels || []); panelCache.setList(result.panels || []); }
+      prefetch(result.panels || []);
+    })();
+    return () => { current = false; };
+  }, []);
 
   const open = async report => {
-    setBusyId(report.id);
+    const cached = await panelCache.getPanel(report.id);
+    if (cached) { onOpen({ ...cached, title: report.title || cached.title }, report.id); return; }
+    setBusyId(report.id); setError('');
     const result = await request('loadPanel', { panelId: report.id });
     if (!live.current) return;
     setBusyId('');
-    if (!result?.panel || !Array.isArray(result.panel.coffees)) { if (result) setError('Unable to read this Panel Report.'); return; }
+    if (result.failed) { setError(result.failed); return; }
+    if (!Array.isArray(result.panel?.coffees)) { setError('Unable to read this Panel Report.'); return; }
+    panelCache.setPanel(report.id, result.panel);
     onOpen(result.panel, report.id);
   };
+
   const rename = async report => {
     const title = renaming.title.trim();
     if (!title) { setError('Enter a name for this report.'); return; }
-    setBusyId(report.id);
+    const previous = report.title;
+    edits.current++; setError(''); setRenaming(null);
+    setReports(list => list.map(item => item.id === report.id ? { ...item, title } : item));
+    panelCache.renamePanel(report.id, title);
     const result = await request('renamePanel', { panelId: report.id, title });
-    if (!live.current) return;
-    setBusyId('');
-    if (result) { setReports(previous => previous.map(item => item.id === report.id ? { ...item, title } : item)); setRenaming(null); }
+    if (!result.failed) return;
+    setReports(list => list.map(item => item.id === report.id ? { ...item, title: previous } : item));
+    panelCache.renamePanel(report.id, previous);
+    if (live.current) setError(`Couldn’t rename “${panelReportName(report)}” — it was put back. ${result.failed}`);
   };
+
   const hide = async report => {
-    setBusyId(report.id);
+    const index = reports.findIndex(item => item.id === report.id);
+    edits.current++; setError(''); setConfirmHide('');
+    setReports(list => list.filter(item => item.id !== report.id));
     const result = await request('hidePanel', { panelId: report.id });
-    if (!live.current) return;
-    setBusyId('');
-    if (result) { setReports(previous => previous.filter(item => item.id !== report.id)); setConfirmHide(''); }
+    if (!result.failed) return;
+    setReports(list => list.some(item => item.id === report.id) ? list : [...list.slice(0, index), report, ...list.slice(index)]);
+    if (live.current) setError(`Couldn’t remove “${panelReportName(report)}” — it was put back. ${result.failed}`);
   };
 
   const visible = reports ? filterPanelReports(reports, query) : [];
@@ -61,25 +101,25 @@ export default function PanelReportsList({ password, onOpen }) {
         const line = [panelReportDateLabel(report), `${report.coffeeCount} ${report.coffeeCount === 1 ? 'coffee' : 'coffees'}`].filter(Boolean).join(' · ');
         return <li key={report.id} className="collab-panel-list-row">
           {renaming?.id === report.id
-            ? <form onSubmit={event => { event.preventDefault(); if (!busy) rename(report); }}>
+            ? <form onSubmit={event => { event.preventDefault(); rename(report); }}>
                 <label>Report name<input autoFocus maxLength={160} value={renaming.title} onChange={event => setRenaming({ id: report.id, title: event.target.value })} /></label>
-                <div className="collab-actions"><button type="submit" className="collab-primary" disabled={busy}>Save name</button><button type="button" disabled={busy} onClick={() => setRenaming(null)}>Cancel</button></div>
+                <div className="collab-actions"><button type="submit" className="collab-primary">Save name</button><button type="button" onClick={() => setRenaming(null)}>Cancel</button></div>
               </form>
             : <>
                 <button type="button" className="collab-panel-open" disabled={busy} onClick={() => open(report)}>
                   <strong>{panelReportName(report)}</strong>
-                  <small>{line}</small>
+                  <small>{busy ? 'Opening…' : line}</small>
                   {report.names?.length > 0 && <small>{report.names.join(' · ')}</small>}
                 </button>
                 {confirmHide === report.id
                   ? <div className="collab-actions" role="group" aria-label="Confirm removing report">
                       <span className="collab-muted">Remove from this list? It stays in the Osito Panel Reports sheet.</span>
-                      <button type="button" className="collab-primary" disabled={busy} onClick={() => hide(report)}>{busy ? 'Removing…' : 'Remove'}</button>
-                      <button type="button" disabled={busy} onClick={() => setConfirmHide('')}>Cancel</button>
+                      <button type="button" className="collab-primary" onClick={() => hide(report)}>Remove</button>
+                      <button type="button" onClick={() => setConfirmHide('')}>Cancel</button>
                     </div>
                   : <div className="collab-actions">
-                      <button type="button" disabled={busy} onClick={() => { setConfirmHide(''); setRenaming({ id: report.id, title: panelReportName(report) }); }}>Rename</button>
-                      <button type="button" disabled={busy} onClick={() => { setRenaming(null); setConfirmHide(report.id); }}>Remove</button>
+                      <button type="button" onClick={() => { setConfirmHide(''); setRenaming({ id: report.id, title: panelReportName(report) }); }}>Rename</button>
+                      <button type="button" onClick={() => { setRenaming(null); setConfirmHide(report.id); }}>Remove</button>
                     </div>}
               </>}
         </li>;

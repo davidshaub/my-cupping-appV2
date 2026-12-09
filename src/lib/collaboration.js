@@ -2,6 +2,8 @@ import { sharedInvitationUrl } from './sharedLink.js';
 import { calculateTotal, initializeSamples } from './cupping.js';
 import { canonicalTag } from './lexicon.js';
 import { readScriptResponse, SYNC_API_URL } from './sharedSync.js';
+import { trackActivity } from './activityStore.js';
+import { panelCache } from './panelCache.js';
 
 export const CUPPER_KEY = 'osito_cupper';
 export const getCupper = () => localStorage.getItem(CUPPER_KEY) || '';
@@ -23,7 +25,8 @@ export const getOsitoPassword = () => localStorage.getItem(OSITO_PASSWORD_KEY) |
 export const setOsitoPassword = password => password ? localStorage.setItem(OSITO_PASSWORD_KEY, password) : localStorage.removeItem(OSITO_PASSWORD_KEY);
 export const setOsitoMode = enabled => {
   localStorage.setItem(OSITO_MODE_KEY, enabled ? 'on' : 'off');
-  if (!enabled) setOsitoPassword(null);
+  // Switching Osito Mode off also removes the cached Panel Reports from this device.
+  if (!enabled) { setOsitoPassword(null); panelCache.clear(); }
 };
 export const DEFAULT_READY_MINUTES = 18;
 export const READY_MINUTES_KEY = 'osito_ready_minutes';
@@ -69,19 +72,25 @@ export const aggregateEvaluations = evaluations => {
 };
 export const asPanelEvaluation = record => record.source === 'shared' ? record : { ...record, mode: 'full', scores: record.sample.scores, notes: record.sample.notes, noScore: record.sample.noScore };
 
-export async function collaborationRequest(action, data, { signal, fetcher = fetch, reader = readScriptResponse } = {}) {
+const ACTIVITY_LABELS = { listPanels: 'Loading reports', loadPanel: 'Opening report', renamePanel: 'Saving name', hidePanel: 'Removing report', savePanel: 'Saving report' };
+// `silent` keeps a request out of the corner "working" pill (used for quiet background prefetching).
+export const collaborationRequest = (action, data, { silent = false, ...options } = {}) => trackActivity(ACTIVITY_LABELS[action] || 'Syncing', () => sendCollaborationRequest(action, data, options), { silent });
+// Wait times between receipt checks: quick at first (most requests are done within a second or two),
+// then settling to the old pace. Total patience is unchanged (about 12 seconds).
+const RECEIPT_WAITS = [300, 400, 600, 800, 1000, 1200, 1200, 1200, 1200, 1200, 1200, 1200];
+async function sendCollaborationRequest(action, data, { signal, fetcher = fetch, reader = readScriptResponse } = {}) {
   const requestId = data.requestId || crypto.randomUUID();
   const body = JSON.stringify({ protocol: 'collaboration-v1', requestId, action, ...data });
   if (new TextEncoder().encode(body).length > 900000) throw new Error('This request is too large. Select fewer coffees.');
   const post = fetcher(SYNC_API_URL, { method:'POST', mode:'no-cors', credentials:'omit', headers:{'Content-Type':'text/plain;charset=utf-8'}, body, signal: signal || AbortSignal.timeout(25000) }).catch(()=>undefined);
   // Google's response redirect can outlast the actual write. Check receipts while it completes.
   await Promise.race([post,new Promise(resolve=>setTimeout(resolve,500))]);
-  for (let attempt=0;attempt<10;attempt++) {
+  for (let attempt=0;attempt<RECEIPT_WAITS.length;attempt++) {
     const receipt = await reader({ action:'receipt', requestId }, signal);
     if (receipt.collaborationError) { const error=new Error(receipt.collaborationError);error.serverRejected=true;throw error; }
     if (receipt.collaboration) return receipt.collaboration;
     if (!receipt.pending) throw new Error('Update the Google Apps Script deployment to enable shared cuppings.');
-    await new Promise(resolve=>setTimeout(resolve,1200));
+    await new Promise(resolve=>setTimeout(resolve,RECEIPT_WAITS[attempt]));
   }
   throw new Error('No save confirmation received. Your draft is retained; check the connection and retry.');
 }
