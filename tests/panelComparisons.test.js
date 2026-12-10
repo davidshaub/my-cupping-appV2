@@ -72,3 +72,14 @@ test('panel reports show Moisture/Water Activity only for evaluations of one pro
   assert.deepEqual(sharedLabMeasurements([ev('7385', '10.7', '0.56'), { cupper: 'x' }]), { moisture: '', waterActivity: '' }, 'an evaluation without sample data');
   assert.deepEqual(sharedLabMeasurements([ev('7385', '10.7', '0.56'), ev('7385', '11.2', '0.56')]), { moisture: '', waterActivity: '0.56' }, 'disagreeing values are left off');
 });
+
+test('panel reports show Sample Type only when the cuppings agree on it', async () => {
+  const { sharedSampleType } = await import('../src/lib/panelComparisons.js');
+  const ev = (sampleType, labSampleId = '') => ({ sample: { sampleType, labSampleId } });
+  assert.equal(sharedSampleType([ev('Arrival', '1'), ev('arrival ', '2')]), 'Arrival', 'different samples, same type');
+  assert.equal(sharedSampleType([ev('Arrival'), ev('Offer')]), '', 'types differ');
+  assert.equal(sharedSampleType([ev('Arrival', '1'), ev('', '2')]), '', 'unknown on a different sample');
+  assert.equal(sharedSampleType([ev('Arrival', '7385'), ev('', '7385')]), 'Arrival', 'blank is fine for the same sample');
+  assert.equal(sharedSampleType([ev(''), ev('')]), '');
+  assert.equal(sharedSampleType([ev('Arrival'), { cupper: 'x' }]), '');
+});

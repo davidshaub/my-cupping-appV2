@@ -37,6 +37,19 @@ export function sharedLabMeasurements(evaluations) {
   return { moisture: agreed('moisture'), waterActivity: agreed('waterActivity') };
 }
 
+// Sample Type is shown when every cupping in the group records the same one. A blank is tolerated only
+// when all of them share one Lab Sample ID (so they are provably the same physical sample).
+export function sharedSampleType(evaluations) {
+  const samples = (evaluations || []).map(evaluation => evaluation?.sample);
+  if (!samples.length || samples.some(sample => !sample)) return '';
+  const types = samples.map(sample => String(sample.sampleType ?? '').trim());
+  const present = types.filter(Boolean);
+  if (new Set(present.map(type => type.toLowerCase())).size !== 1) return '';
+  const ids = new Set(samples.map(sample => String(sample.labSampleId ?? '').trim()));
+  const sameSample = ids.size === 1 && !ids.has('');
+  return sameSample || present.length === types.length ? present[0] : '';
+}
+
 // Returns { groups, warning }. Lot names and table positions are not reliable
 // identities across sessions, so evaluations with an Osito ID only ever match
 // other evaluations with the same Osito ID. Evaluations missing an Osito ID fall

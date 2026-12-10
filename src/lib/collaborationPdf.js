@@ -1,7 +1,7 @@
 import { buildCombinedReportPdf, createZipBytes, prepareReportAssets } from './pdfReport.js';
 import { coffeePdfFilenames, safeFilenamePart } from './reportFilenames.js';
 import { aggregateEvaluations, evaluationScore, notesFields } from './collaboration.js';
-import { sharedLabMeasurements } from './panelComparisons.js';
+import { sharedLabMeasurements, sharedSampleType } from './panelComparisons.js';
 import { normalizeLanguage, translate, translateTag } from '../i18n.js';
 import HandsLogo from '../../assets/hands.png';
 
@@ -16,7 +16,7 @@ export const collaborationReportSamples = (coffees, panel, language = 'en') => c
   const lab = panel ? sharedLabMeasurements(item.evaluations) : { moisture: '', waterActivity: '' };
   return {
     ...item.sample, lotName: item.name || item.sample.lotName,
-    country: '', sampleType: '', roastId: '', waterActivity: lab.waterActivity, moisture: lab.moisture,
+    country: '', sampleType: panel ? sharedSampleType(item.evaluations) : '', roastId: '', waterActivity: lab.waterActivity, moisture: lab.moisture,
     reportKind: panel ? 'panel' : 'shared', reportScore: result.score,
     reportAttributesAvailable: Boolean(result.attributes),
     reportAttribution: translate(language, 'cuppedBy') + ' ' + cuppers.join(', '),

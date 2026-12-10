@@ -59,6 +59,7 @@ const drawIdentity = (pdf, sample, index, language) => {
   const meta = [
     ...(!sample.reportKind ? [[translate(language, 'labSampleId'), sample.labSampleId || '']] : []),
     [translate(language, 'processing'), sample.processing === 'Other' ? sample.processingOther || translate(language, 'other') : translateProcessing(language, sample.processing || 'Select One')],
+    ...(sample.reportKind === 'panel' ? [[translate(language, 'sampleType'), String(sample.sampleType || '').trim()]] : []),
     ...(sample.reportKind !== 'shared' ? [
       [translate(language, 'waterActivity'), sample.waterActivity || ''],
       [translate(language, 'moisture'), sample.moisture ? `${sample.moisture}%` : '']
