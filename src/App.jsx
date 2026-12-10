@@ -4,7 +4,7 @@ import SessionEvaluation from './components/SessionEvaluation';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import Collaboration from './components/Collaboration';
-import { getCupper, getOsitoMode, getOsitoPassword, setOsitoPassword } from './lib/collaboration';
+import { getCupper, getDefaultLexicon, getOsitoMode, getOsitoPassword, setOsitoPassword } from './lib/collaboration';
 import {
   INITIAL_SCORE
 } from './constants';
@@ -155,7 +155,7 @@ const App = () => {
   const [metadataOrigin, setMetadataOrigin] = useState('setup');
   const [blindSession,setBlindSession]=useState(false);
   const [numSamples, setNumSamples] = useState(1);
-  const [lexiconMode, setLexiconMode] = useState('osito');
+  const [lexiconMode, setLexiconMode] = useState(getDefaultLexicon);
   const [activeSampleIndex, setActiveSampleIndex] = useState(0);
   const [samples, setSamples] = useState([]);
   const samplesUndoStack = useRef([]);
@@ -584,9 +584,9 @@ const App = () => {
     }
   };
 
-  const createAutosavedSession = (sourceSamples, startTime) => {
+  const createAutosavedSession = (sourceSamples, startTime, mode = lexiconMode) => {
     const autosaveName = startTime || new Date().toLocaleString();
-    const newEntry = buildSessionEntry(Date.now(), autosaveName, {}, sourceSamples, autosaveName);
+    const newEntry = { ...buildSessionEntry(Date.now(), autosaveName, {}, sourceSamples, autosaveName), lexiconMode: mode };
     const updatedHistory = [newEntry, ...history];
     persistHistory(updatedHistory);
     setActiveSavedSessionId(newEntry.id);
@@ -705,7 +705,10 @@ const App = () => {
     setEditingCell(null);
     setSamples(nextSamples);
     setActiveSampleIndex(0);
-    createAutosavedSession(nextSamples, startedAt);
+    // A new session always starts with the lexicon chosen in Settings, whatever the last one used.
+    const defaultLexicon = getDefaultLexicon();
+    setLexiconMode(defaultLexicon);
+    createAutosavedSession(nextSamples, startedAt, defaultLexicon);
     setAppState('cupping');
   };
 
@@ -1656,7 +1659,7 @@ const App = () => {
     </fieldset>
   );
 
-  if (collaboration) return <Collaboration key={collaboration.initialCode||'composer'} {...collaboration} onClose={() => { setCollaboration(null); setOsitoModeState(getOsitoMode()); window.history.replaceState(null, '', withoutSharedLink(window.location.href)); }} />;
+  if (collaboration) return <Collaboration key={collaboration.initialCode||'composer'} {...collaboration} onClose={() => { setCollaboration(null); setOsitoModeState(getOsitoMode()); if (!samples.length) setLexiconMode(getDefaultLexicon()); window.history.replaceState(null, '', withoutSharedLink(window.location.href)); }} />;
 
   if (appState === 'setup') {
     return (
@@ -1699,7 +1702,6 @@ const App = () => {
             </button>
           </div>
           <div className="space-y-3">
-            {renderLexiconSelector()}
             <button onClick={startSession} className="w-full py-4 md:py-5 btn-stone-dark font-black text-base md:text-lg flex items-center justify-center gap-3 shadow-2xl">
               {t('startSession')}
               <Icon name="chevron-right" />

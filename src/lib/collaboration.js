@@ -1,6 +1,6 @@
 import { sharedInvitationUrl } from './sharedLink.js';
 import { calculateTotal, initializeSamples } from './cupping.js';
-import { canonicalTag } from './lexicon.js';
+import { canonicalTag, normalizeLexiconMode } from './lexicon.js';
 import { readScriptResponse, SYNC_API_URL } from './sharedSync.js';
 import { trackActivity } from './activityStore.js';
 import { panelCache } from './panelCache.js';
@@ -8,6 +8,11 @@ import { panelCache } from './panelCache.js';
 export const CUPPER_KEY = 'osito_cupper';
 export const getCupper = () => localStorage.getItem(CUPPER_KEY) || '';
 export const setCupper = name => localStorage.setItem(CUPPER_KEY, name.trim().slice(0, 80));
+// The lexicon new sessions start with (chosen in Settings). Each session then keeps its own, which can
+// still be changed on its Lot Info screen.
+export const DEFAULT_LEXICON_KEY = 'osito_default_lexicon';
+export const getDefaultLexicon = () => normalizeLexiconMode(localStorage.getItem(DEFAULT_LEXICON_KEY));
+export const setDefaultLexicon = mode => localStorage.setItem(DEFAULT_LEXICON_KEY, normalizeLexiconMode(mode));
 export const CHIMES_ENABLED_KEY = 'osito_chimes_enabled';
 export const getChimesEnabled = () => localStorage.getItem(CHIMES_ENABLED_KEY) !== 'off';
 export const setChimesEnabled = enabled => localStorage.setItem(CHIMES_ENABLED_KEY, enabled ? 'on' : 'off');
