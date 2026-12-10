@@ -1772,7 +1772,10 @@ h3 {
 .lot-lookup-check { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 18px; height: 18px; color: #262626; }
 .home-card .home-session-actions{gap:12px}
 .home-card .home-session-actions>button{border-radius:14px;box-shadow:none;min-height:96px}
-.home-secondary-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.home-settings-button{position:absolute;top:16px;right:16px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--os-line);border-radius:12px;background:var(--os-surface);color:var(--os-ink);cursor:pointer}
+.home-settings-button:focus-visible{outline:2px solid var(--os-ink);outline-offset:3px}
+.home-secondary-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.home-secondary-actions>button:only-child{grid-column:1/-1}
 .home-secondary-actions>button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 12px;border:1px solid var(--os-line);border-radius:12px;background:var(--os-surface);color:var(--os-ink);font-size:12px;font-weight:600;line-height:1.4;box-shadow:none}
 .home-preferences{gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--os-line)}
 .home-preferences .eink-toggle{min-height:36px;padding:8px 12px;font-size:10px;font-weight:600;letter-spacing:.04em;border-radius:9px;box-shadow:none;line-height:1.3}

@@ -1661,13 +1661,16 @@ const App = () => {
   if (appState === 'setup') {
     return (
       <div className="min-h-screen flex items-center justify-center px-4 pb-4 md:px-6 md:pb-6 bg-stone-100 pt-[max(1rem,env(safe-area-inset-top))] md:pt-[max(1.5rem,env(safe-area-inset-top))]">
-        <div className="home-card max-w-md w-full bg-white rounded-[2rem] shadow-2xl p-8 md:p-10 text-center border border-stone-200">
-          <div className="inline-flex p-4 rounded-3xl bg-stone-900 text-white mb-6 md:mb-8 shadow-xl">
+        <div className="home-card relative max-w-md w-full bg-white rounded-[2rem] shadow-2xl p-8 md:p-10 text-center border border-stone-200">
+          <button type="button" className="home-settings-button" aria-label="Settings" title="Settings" onClick={() => setCollaboration({ initialView: 'settings' })}>
+            <Icon name="settings" size={18} />
+          </button>
+          <div className="inline-flex p-4 rounded-3xl bg-stone-900 text-white mb-5 shadow-xl">
             <Icon name="coffee" size={28} />
           </div>
           <h1 className="text-2xl md:text-3xl font-black text-stone-900 mb-2 tracking-tight">{t('cuppingLab')}</h1>
-          <p className="text-stone-400 font-medium mb-8 md:mb-10 text-xs uppercase tracking-widest">{t('selectSampleCount')}</p>
-          <div className="flex items-center justify-between bg-stone-100 rounded-2xl p-2 md:p-3 mb-8 md:mb-10 border border-stone-200 shadow-inner">
+          <p className="text-stone-400 font-medium mb-6 text-xs uppercase tracking-widest">{t('selectSampleCount')}</p>
+          <div className="flex items-center justify-between bg-stone-100 rounded-2xl p-2 md:p-3 mb-6 border border-stone-200 shadow-inner">
             <button
               onClick={() => setNumSamples(Math.max(1, normalizeSampleCount(numSamples) - 1))}
               aria-label={t('decreaseSampleCount')}
@@ -1710,7 +1713,7 @@ const App = () => {
                 aria-label={t('recallSession')}
                 className="group min-h-[104px] rounded-2xl bg-white border border-stone-200 shadow-sm hover:border-stone-300 hover:shadow-md active:scale-[0.98] transition-all flex flex-col items-center justify-center gap-3 px-2 text-center"
               >
-                <span className="w-9 h-9 rounded-xl bg-stone-900 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+                <span className="w-9 h-9 rounded-xl bg-stone-100 text-stone-800 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
                   <Icon name="upload" size={18} />
                 </span>
                 <span className="font-black text-[9px] sm:text-[10px] text-stone-700 uppercase tracking-[0.16em] leading-[1.05]">
@@ -1726,8 +1729,7 @@ const App = () => {
                   <Icon name="edit-2" size={18} />
                 </span>
                 <span className="font-black text-[9px] sm:text-[10px] text-stone-700 uppercase tracking-[0.16em] leading-[1.05]">
-                  <span className="block">{t('lot')}</span>
-                  <span className="block">{t('info')}</span>
+                  <span className="block">{t('lot')} {t('info')}</span>
                 </span>
               </button>
               <button
@@ -1746,7 +1748,6 @@ const App = () => {
             <div className="home-secondary-actions">
               {ositoMode && <button type="button" onClick={() => setCollaboration({ initialView: 'panelList' })}><Icon name="file-text" size={16} />Panel Reports</button>}
               <button type="button" onClick={() => setCollaboration({ initialView: 'join' })}><Icon name="users" size={16} />Join a cupping</button>
-              <button type="button" onClick={() => setCollaboration({ initialView: 'settings' })}><Icon name="settings" size={16} />Settings</button>
             </div>
             <div className="home-display-control home-preferences">
               <EInkToggle isActive={isEinkMode} onToggle={toggleDisplayMode} t={t} compact />
