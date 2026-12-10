@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { getChimesEnabled, getReadyMinutes } from '../lib/collaboration';
+import { getChimesEnabled } from '../lib/collaboration';
+import { elapsedMs as timerElapsedMs } from '../lib/cuppingAlarms';
 
 const HOLD_MS = 650;
-const CRUST_BREAK_MS = 4 * 60 * 1000;
 
 const formatElapsed = (ms) => {
   const totalSeconds = Math.floor(ms / 1000);
@@ -13,11 +13,12 @@ const formatElapsed = (ms) => {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
 };
 
-// iOS tags raw Web Audio API output (oscillators etc.) as the "ambient" sound category, which is
-// silenced by the physical ring/silent switch regardless of volume - that's why an earlier version
-// of this chime could show iOS's "now playing audio" glyph with no audible sound. A real <audio>
-// element gets the "playback" category instead, which ignores that switch - so the chime is
-// rendered to an actual short WAV clip and played through one, rather than scheduled live.
+// The chime is rendered to a short WAV clip and played through a real <audio> element. It is marked as
+// "ambient" sound (mixWithOtherAudio) so it plays over music or a podcast instead of stopping it; the
+// trade-off on iPhone/iPad is that Silent Mode then mutes it, like other ambient sounds.
+const mixWithOtherAudio = () => {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* older Safari: unchanged */ }
+};
 const CHIME_SAMPLE_RATE = 22050;
 const CHIME_NOTES = [{ freq: 880, start: 0, duration: 0.5 }, { freq: 659.25, start: 0.22, duration: 0.6 }];
 
@@ -76,12 +77,6 @@ const getChimeDataUrl = () => {
   return cachedChimeDataUrl;
 };
 
-const playChime = (audio) => {
-  if (!audio) return;
-  audio.currentTime = 0;
-  audio.play().catch(() => {});
-};
-
 // state: { status: 'idle'|'running'|'paused', startedAt: number|null, accumulatedMs: number,
 //          chimedCrust: boolean, chimedReady: boolean } — lifted to App so it survives navigating
 // between screens mid-session, but deliberately never persisted or attached to the saved session:
@@ -116,18 +111,15 @@ export default function CuppingTimer({ state, onChange, audioRef, t }) {
     };
   }, []);
 
-  const elapsedMs = state.accumulatedMs + (state.status === 'running' && state.startedAt ? Date.now() - state.startedAt : 0);
+  const elapsedMs = timerElapsedMs(state, Date.now());
 
+  // The chimes themselves are rung by useCuppingAlarms in App; this only reacts to one having rung.
+  const chimeCount = Number(state.chimedCrust) + Number(state.chimedReady);
+  const previousChimeCount = useRef(chimeCount);
   useEffect(() => {
-    if (state.status !== 'running') return;
-    const crustDue = elapsedMs >= CRUST_BREAK_MS && !state.chimedCrust;
-    const readyDue = elapsedMs >= getReadyMinutes() * 60 * 1000 && !state.chimedReady;
-    if (!crustDue && !readyDue) return;
-    if (getChimesEnabled()) playChime(audioRef.current);
-    setJustChimed(true);
-    onChange((current) => ({ ...current, chimedCrust: current.chimedCrust || crustDue, chimedReady: current.chimedReady || readyDue }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elapsedMs, state.status, state.chimedCrust, state.chimedReady]);
+    if (chimeCount > previousChimeCount.current) setJustChimed(true);
+    previousChimeCount.current = chimeCount;
+  }, [chimeCount]);
 
   // Backup visual cue in case the chime is missed or delayed (e.g. a catch-up firing right as the
   // screen unlocks, before audio focus has settled) - a brief pulse on the elapsed time itself.
@@ -143,6 +135,7 @@ export default function CuppingTimer({ state, onChange, audioRef, t }) {
   // for a few milliseconds at most, which in practice isn't perceptible, rather than ever playing the
   // real chime on tap.
   const ensureAudio = () => {
+    mixWithOtherAudio();
     if (!audioRef.current) {
       const audio = new Audio(getChimeDataUrl());
       audio.preload = 'auto';
@@ -152,6 +145,14 @@ export default function CuppingTimer({ state, onChange, audioRef, t }) {
     const primed = audio.play();
     if (primed?.then) primed.then(() => { audio.pause(); audio.currentTime = 0; }).catch(() => {});
     return audio;
+  };
+
+  // On a computer, offer a pop-up for chimes that ring while you're in another app. Asked once, and only
+  // from this tap (browsers require that); phones and tablets can't show it while in another app anyway.
+  const askToNotify = () => {
+    if (!getChimesEnabled() || typeof Notification === 'undefined' || Notification.permission !== 'default') return;
+    if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return;
+    try { Notification.requestPermission()?.catch?.(() => {}); } catch { /* not supported */ }
   };
 
   const toggle = () => {
@@ -164,6 +165,7 @@ export default function CuppingTimer({ state, onChange, audioRef, t }) {
         startedAt: null
       }));
     } else {
+      askToNotify();
       onChange((current) => ({ ...current, status: 'running', startedAt: Date.now() }));
     }
   };

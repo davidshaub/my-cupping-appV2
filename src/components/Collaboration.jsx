@@ -162,7 +162,7 @@ export default function Collaboration({ initialView='settings', session, initial
         <p className="collab-setting-label" id="settings-lexicon">Lexicon</p>
         <div className="collab-segmented" role="group" aria-labelledby="settings-lexicon">{[['osito','Osito'],['wcr','WCR'],['both','Both']].map(([id,label])=><button type="button" key={id} aria-pressed={lexicon===id} onClick={()=>{setDefaultLexicon(id);setLexicon(id);}}>{label}</button>)}</div>
         <p className="collab-muted">Used for new sessions. To change it during a session, tap Lots.</p>
-        <label className="collab-blind-option collab-chime-toggle"><span className="collab-chime-toggle-row"><input type="checkbox" checked={chimesEnabled} onChange={e=>changeChimesEnabled(e.target.checked)}/><span>Timer chimes</span></span><small>A quiet tone at 4:00 for crust break, and again once cups reach tasting temperature.</small></label>
+        <label className="collab-blind-option collab-chime-toggle"><span className="collab-chime-toggle-row"><input type="checkbox" checked={chimesEnabled} onChange={e=>changeChimesEnabled(e.target.checked)}/><span>Timer chimes</span></span><small>A quiet tone at 4:00 for crust break, and again once cups reach tasting temperature. The screen stays on until then. Silent Mode mutes it on iPhone and iPad.</small></label>
         <label className="collab-setting-number">Minutes until ready to taste<input type="number" inputMode="numeric" min="1" max="99" step="1" value={readyMinutesInput} onChange={e=>setReadyMinutesInput(e.target.value)} onBlur={e=>commitReadyMinutes(e.target.value)}/></label>
       </section>
       <section className="collab-section"><h2>Osito team</h2>

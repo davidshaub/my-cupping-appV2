@@ -18,6 +18,7 @@ import {
   initializeSamples
 } from './lib/cupping';
 import useGoogleSheets from './hooks/useGoogleSheets';
+import useCuppingAlarms from './hooks/useCuppingAlarms';
 import { readScriptResponse, sessionFingerprint, SYNC_API_URL } from './lib/sharedSync';
 import { normalizeSessionCode, validateRecalledSession } from './lib/sessionRecall';
 import { newSyncId, normalizeSessionIdentity } from './lib/googleSheets';
@@ -441,6 +442,7 @@ const App = () => {
   const isTablet = viewportWidth >= 640 && viewportWidth < 1024;
   const isEinkMode = displayMode === 'eink';
   const t = (key) => translate(language, key);
+  useCuppingAlarms(cuppingTimer, setCuppingTimer, cuppingAudioRef, t);
   const reportRadarSize = isMobile ? 260 : isTablet ? 280 : 300;
 
   const resetToHome = () => {

@@ -87,7 +87,7 @@ export const UI_PT = {
   inCup: 'Na Xícara', negative: 'Negativo', otherObservations: 'Outras Observações', acidity: 'Acidez', sweetness: 'Doçura',
   noneRecorded: 'Nenhum registro', noneRecordedPeriod: 'Nenhum registro.', nonePeriod: 'Nenhum.', panelObservations: 'Observações do painel', cuppedBy: 'Provado por', unnamedCupper: 'Provador sem nome', cuppersScores: 'Notas dos provadores', additionalCuppers: 'Provadores adicionais', panelReportTitle: 'Relatório do Painel Osito', sharedReportTitle: 'Relatório de Prova Compartilhada', authorizedAnalysis: 'Análise Autorizada',
   protocol: 'Protocolo do Laboratório Osito', analyzingLot: 'Analisando Lote', coffee: 'Café', liveScore: 'Nota Atual',
-  timer: 'Cronômetro', timerHoldToClear: 'Segure para limpar',
+  timer: 'Cronômetro', timerHoldToClear: 'Segure para limpar', chimeCrustNotice: 'Hora de quebrar a crosta', chimeReadyNotice: 'As xícaras estão prontas para provar',
   report: 'Relatório', attributeGrading: 'Avaliação de Atributos', defects: 'Defeitos', cupCorrection: 'Correção da Xícara',
   sensoryMapping: 'Mapeamento Sensorial', negativeFactors: 'Fatores Negativos', technicalJournal: 'Notas Técnicas',
   detailedFeedback: 'Observações detalhadas...', sweetnessLevel: 'Nível de doçura', acidityLevel: 'Nível de acidez',
