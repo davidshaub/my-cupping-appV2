@@ -22,8 +22,8 @@
           #ios-top-edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;
             background:#f5f5f4;-webkit-background-clip:text;background-clip:text;color:transparent}
           html:has(.cupping-toolbar) #ios-top-edge{background:#ffffff}
-          /* iOS also fades the top ~40pt even with a solid strip, so the installed app keeps controls below it. */
-          :root{--edge-ramp:2.5rem}
+          /* iOS also fades the top edge even with a solid strip, so the installed app keeps controls below it. */
+          :root{--edge-ramp:1.75rem}
           html:not(:has(.cupping-toolbar)) body{padding-top:var(--edge-ramp)}
           html:not(:has(.cupping-toolbar)) #root > :first-child{min-height:calc(100vh - var(--edge-ramp)) !important}
         }
