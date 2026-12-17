@@ -2767,7 +2767,7 @@ const App = () => {
           bar needs to reserve that space itself via padding — otherwise scrolled content shows
           through behind the status bar instead of this bar's own opaque background. */}
       {/* Solid (not see-through/blurred): iPadOS 26 draws its own translucent status bar over the top edge, and a second blur underneath made the top look smeared. */}
-      <div className="sticky top-0 z-40 bg-white border-b border-stone-200 shadow-sm" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="sticky top-0 z-40 bg-white border-b border-stone-200 shadow-sm" style={{ paddingTop: 'calc(env(safe-area-inset-top) + var(--edge-ramp, 0px))' }}>
         <header className="cupping-toolbar max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
           <button
             onClick={resetToHome}
