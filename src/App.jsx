@@ -2766,7 +2766,8 @@ const App = () => {
       {/* The installed app's status bar is translucent (index.html) and overlays the page, so this
           bar needs to reserve that space itself via padding — otherwise scrolled content shows
           through behind the status bar instead of this bar's own opaque background. */}
-      <div className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200 shadow-sm" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      {/* Solid (not see-through/blurred): iPadOS 26 draws its own translucent status bar over the top edge, and a second blur underneath made the top look smeared. */}
+      <div className="sticky top-0 z-40 bg-white border-b border-stone-200 shadow-sm" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <header className="cupping-toolbar max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
           <button
             onClick={resetToHome}
