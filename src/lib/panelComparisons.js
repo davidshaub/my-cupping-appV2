@@ -123,3 +123,24 @@ export function planLabSampleGroups(labIds, evaluations) {
   }
   return { groups, missing, repeats, summaries };
 }
+
+// A saved Panel Report lives in ONE spreadsheet cell (about 50,000 characters). Each evaluation carries a full
+// copy of its sample (scores and notes appear twice) plus session bookkeeping the report never shows, which
+// made reports of roughly 15+ cuppings "too large". This keeps exactly what the report, PDF and list use:
+// who cupped it, the scores/notes/mode, and the few sample fields read for Lab Sample ID, Moisture,
+// Water Activity and Sample Type.
+const EVALUATION_SAMPLE_FIELDS = ['labSampleId', 'moisture', 'waterActivity', 'sampleType', 'ositoId', 'lotName'];
+export const compactPanelEvaluation = evaluation => {
+  const { sample, sourceSessionId, sessionCode, position, ...rest } = evaluation;
+  if (!sample) return rest;
+  return { ...rest, sample: Object.fromEntries(EVALUATION_SAMPLE_FIELDS.filter(field => sample[field] !== undefined).map(field => [field, sample[field]])) };
+};
+export const compactPanelForSave = panel => ({
+  ...panel,
+  coffees: panel.coffees.map(coffee => {
+    const { scores, notes, tags, ...sample } = coffee.sample || {};
+    return { ...coffee, sample, evaluations: coffee.evaluations.map(compactPanelEvaluation) };
+  })
+});
+// The spreadsheet refuses a record over 45,000 characters; leave room for the ID and date it adds.
+export const PANEL_SAVE_LIMIT = 44000;

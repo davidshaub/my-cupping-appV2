@@ -105,3 +105,20 @@ test('each Lab Sample ID becomes one coffee holding all its cuppings, and proble
   assert.deepEqual(plan.repeats, ['Ann cupped 3835 2 times']);
   assert.deepEqual(plan.summaries, ['3835: 3 cuppings from 2 cuppers', '3836: 1 cupping from 1 cupper']);
 });
+
+test('saving a Panel Report keeps everything the report needs but roughly halves its size', async () => {
+  const { aggregateEvaluations, asPanelEvaluation } = await import('../src/lib/collaboration.js');
+  const { compactPanelForSave } = await import('../src/lib/panelComparisons.js');
+  const sample = { syncId: 'x', noScore: false, ositoId: '488.26', labSampleId: '3835', lotName: 'Mutana', moisture: '10.5', waterActivity: '0.55', sampleType: 'Green', supplier: 'S', country: 'Rwanda', scores: { fragrance: 8, aroma: 8, cleanCup: 8, sweetness: 8, acidity: 8, mouthfeel: 8, flavor: 8, aftertaste: 8, balance: 8, overall: 8 }, notes: { fragAromaTags: ['Jasmine'], inCupTags: ['Peach'], negativeTags: [], otherText: 'Lovely' } };
+  const evaluations = ['Ann', 'Bob'].map((cupper, i) => asPanelEvaluation({ id: 'e' + i, source: 'primary', sample: { ...sample, syncId: 'e' + i }, cupper, sessionName: 'QA', date: '2026-12-01', sessionCode: 'AAAA-AAAA', sourceSessionId: 's' + i, position: i }));
+  const panel = { title: 'T', coffees: [{ name: 'Mutana', summary: 'Nice', sample, evaluations }] };
+  const slim = compactPanelForSave(panel);
+  assert.ok(JSON.stringify(slim).length < JSON.stringify(panel).length * 0.7);
+  assert.deepEqual(aggregateEvaluations(slim.coffees[0].evaluations), aggregateEvaluations(panel.coffees[0].evaluations));
+  assert.deepEqual(slim.coffees[0].evaluations.map(e => e.cupper), ['Ann', 'Bob']);
+  assert.equal(slim.coffees[0].evaluations[0].sample.labSampleId, '3835');
+  assert.equal(slim.coffees[0].evaluations[0].sourceSessionId, undefined);
+  assert.equal(slim.coffees[0].sample.country, 'Rwanda');
+  assert.equal(slim.coffees[0].sample.scores, undefined);
+  assert.equal(slim.coffees[0].summary, 'Nice');
+});
