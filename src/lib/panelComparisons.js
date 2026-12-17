@@ -142,5 +142,6 @@ export const compactPanelForSave = panel => ({
     return { ...coffee, sample, evaluations: coffee.evaluations.map(compactPanelEvaluation) };
   })
 });
-// The spreadsheet refuses a record over 45,000 characters; leave room for the ID and date it adds.
-export const PANEL_SAVE_LIMIT = 44000;
+// A saved report is split across up to five spreadsheet cells of 45,000 characters each; leave room for the ID and date.
+export const LAB_LOOKUP_BATCH = 7;
+export const PANEL_SAVE_LIMIT = 220000;

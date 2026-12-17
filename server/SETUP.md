@@ -114,6 +114,8 @@ Guests also need their original browser/site data to edit previous entries. No l
 is needed. A code/link grants participation, not host control or other guests' editing.
 
 Panel Reports exist only in Osito Mode: the home screen shows a **Panel Reports** button, and the Panel composer is opened with **+ New report** on that screen. Settings has no Panel Reports entry. Opening it shows a modal
+
+Large Panel Reports: a spreadsheet cell holds about 50,000 characters, so a saved report over 45,000 is split across the hidden Data cell and four hidden overflow cells (**Data 2 – Data 5**) on the same row. The app also saves reports in a trimmed form (only what the report and PDF use). Reports up to about 220,000 characters fit; beyond that the app asks you to split the report. Older single-cell rows are unchanged.
 password prompt. An immediate local SHA-256 comparison opens the composer without a
 Google round trip; every evaluation lookup and edition save/load still checks the
 password independently in Apps Script. The local check is a convenience gate, not

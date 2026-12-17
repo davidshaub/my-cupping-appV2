@@ -7,16 +7,55 @@ function collabSheet_(kind) {
   collabSheetLayout_(kind, sheet);
   return sheet;
 }
+// A spreadsheet cell holds about 50,000 characters. A Panel Report that is bigger than one cell is split
+// across the hidden "Data" cell and up to four hidden overflow cells (Data 2 - Data 5) on the SAME row, so
+// the report is still one row. Every overflow piece starts with "~" so the sheet never turns it into a
+// number or formula. Smaller records (and every older row) use the single Data cell exactly as before.
+const COLLAB_CELL_LIMIT = 45000;
+const PANEL_DATA_PARTS = ['Data 2', 'Data 3', 'Data 4', 'Data 5'];
+function collabSplitText_(kind, text) {
+  if (text.length <= COLLAB_CELL_LIMIT) return [text];
+  if (kind !== 'panels') throw new Error('This record is too large. Use fewer evaluations.');
+  const parts = [];
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(start + COLLAB_CELL_LIMIT - 1, text.length);
+    // Never end a piece on whitespace (the sheet could trim it); step back to the last visible character.
+    while (end < text.length && end > start + 1 && /\s/.test(text.charAt(end - 1))) end--;
+    parts.push(text.slice(start, end));
+    start = end;
+  }
+  if (parts.length > 1 + PANEL_DATA_PARTS.length) throw new Error('This report is too large even for several cells. Use fewer evaluations.');
+  return parts;
+}
+// The full JSON text of one stored record: the Data cell plus any overflow cells (each wrapped in "~").
+function collabRowText_(headers, row) {
+  let text = String(row[1]);
+  PANEL_DATA_PARTS.forEach(name => {
+    const index = headers.indexOf(name);
+    const piece = index > 1 && row[index] !== undefined ? String(row[index]) : '';
+    if (piece) text += piece.charAt(0) === '~' ? piece.slice(1) : piece;
+  });
+  return text;
+}
 function collabRows_(kind) {
-  return collabSheet_(kind).getDataRange().getValues().slice(1).filter(row => row[0]).map(row => ({ id: String(row[0]), data: JSON.parse(row[1]) }));
+  const values = collabSheet_(kind).getDataRange().getValues(), headers = values[0];
+  return values.slice(1).filter(row => row[0]).map(row => ({ id: String(row[0]), data: JSON.parse(collabRowText_(headers, row)) }));
 }
 function collabPut_(kind, id, data) {
-  const text = JSON.stringify(data);
-  if (text.length > 45000) throw new Error('This record is too large. Use fewer evaluations.');
+  const parts = collabSplitText_(kind, JSON.stringify(data));
   const sheet = collabSheet_(kind), rows = sheet.getDataRange().getValues();
   const index = rows.findIndex((row, i) => i > 0 && row[0] === id);
-  const values = [id, text, literal_(data.cupper || '')];
+  const values = [id, parts[0], literal_(data.cupper || '')];
   if (index < 0) sheet.appendRow(values); else sheet.getRange(index + 1, 1, 1, 3).setValues([values]);
+  if (kind === 'panels') {
+    const overflowRow = index < 0 ? rows.length + 1 : index + 1;
+    // Always rewrite every overflow cell so a record that got smaller never keeps stale pieces.
+    PANEL_DATA_PARTS.forEach((name, i) => {
+      const column = rows[0].indexOf(name) + 1;
+      if (column > 0) sheet.getRange(overflowRow, column, 1, 1).setValue(parts[i + 1] ? '~' + parts[i + 1] : '');
+    });
+  }
   if (collabSummaryHeaders_(kind).length) {
     const rowNumber = index < 0 ? rows.length + 1 : index + 1;
     const lookup = kind === 'entries' ? collabCoffeeLookup_() : null;
@@ -27,7 +66,7 @@ function collabPut_(kind, id, data) {
 
 // Every "Shared ___" tab, and the Panel tab, store the full record as JSON in the hidden Data
 // column; these summary headers/derivers are what turn that into readable columns alongside it.
-const PANEL_SUMMARY_HEADERS = ['Date of Report', 'Report Title', 'Lots / Coffees', 'Osito IDs', 'Coffee Count', 'Hidden in App'];
+const PANEL_SUMMARY_HEADERS = ['Date of Report', 'Report Title', 'Lots / Coffees', 'Osito IDs', 'Coffee Count', 'Hidden in App', 'Data 2', 'Data 3', 'Data 4', 'Data 5'];
 function panelSummary_(panel) {
   const coffees = Array.isArray(panel.coffees) ? panel.coffees : [];
   const unique = values => [...new Set(values.filter(value => typeof value === 'string' && value.trim()).map(value => value.trim()))].join('; ');
@@ -153,12 +192,13 @@ function collabSheetLayout_(kind, sheet) {
   const entries = [];
   rows.slice(1).forEach((row, index) => {
     if (!row[0] || !row[1]) return;
-    try { entries.push({ rowNumber: index + 2, data: JSON.parse(row[1]) }); }
+    try { entries.push({ rowNumber: index + 2, data: JSON.parse(collabRowText_(headers, row)) }); }
     catch (_) { /* Preserve an unreadable source row; other saved records still migrate. */ }
   });
   const coffeeLookup = kind === 'entries' ? collabCoffeeLookup_() : null;
   collabWriteSummaries_(sheet, headers, kind, entries, coffeeLookup);
   sheet.hideColumns(2);
+  if (kind === 'panels') PANEL_DATA_PARTS.forEach(name => { const column = headers.indexOf(name) + 1; if (column > 0) sheet.hideColumns(column); });
   sheet.setFrozenRows(1);
   sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
   sheet.getDataRange().setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);

@@ -33,6 +33,7 @@ function backend(){
       appendRow:row=>rows.push(row),
       getRange:(r,c,n,w)=>({
         setValues:values=>values.forEach((row,i)=>{rows[r+i-1]||=[];row.forEach((value,j)=>rows[r+i-1][c+j-1]=value);}),
+        setValue:value=>{rows[r-1]||=[];rows[r-1][c-1]=value;},
         setWrapStrategy(){},setFontWeight(){},
         setNumberFormat:format=>formatting.formats.push({column:c,format})
       })
@@ -109,6 +110,30 @@ test('Panel lookup by Lab Sample ID returns every cupping recorded under it and 
   assert.deepEqual(result.missingLabSampleIds,['4000']);
   assert.deepEqual(b.post('panelLookup',{password:'C0ff33',labSampleIds:['3836']}).collaboration.missingLabSampleIds,[]);
   assert.match(b.post('panelLookup',{password:'wrong',labSampleIds:['3835']}).collaborationError,/password/);
+});
+
+test('a Panel Report bigger than one spreadsheet cell is saved across the same row and reads back identical',()=>{
+  const b=backend();b.makeSheet('Primary',[['Sample ID','Session Code','App Data','Cupper']]);
+  const big=n=>({title:'Big',coffees:[{name:'Mutana',summary:'=SUM(1)',sample:{ositoId:'488.26'},evaluations:Array.from({length:n},(_,i)=>({cupper:'Cupper '+i,notes:{otherText:' '.repeat(3)+'text '+'x'.repeat(1000)+' '+i}}))}]});
+  const panel=big(120);
+  assert.ok(JSON.stringify(panel).length>100000);
+  const id=b.post('savePanel',{password:'C0ff33',panel}).collaboration.panelId;
+  const sheet=b.tables.get('Osito Panel Reports'),header=sheet.rows[0],row=sheet.rows[1];
+  assert.equal(sheet.rows.length,2,'still one row for the report');
+  assert.ok(row[header.indexOf('Data 2')].startsWith('~'));assert.ok(row[1].length<=45000);
+  assert.ok(sheet.formatting.hidden.has(header.indexOf('Data 2')+1));
+  const loaded=b.post('loadPanel',{password:'C0ff33',panelId:id}).collaboration.panel;
+  assert.equal(loaded.coffees[0].evaluations.length,120);assert.equal(loaded.coffees[0].summary,'=SUM(1)');
+  assert.equal(JSON.stringify(loaded.coffees),JSON.stringify(panel.coffees));
+  assert.equal(b.post('listPanels',{password:'C0ff33'}).collaboration.panels[0].coffeeCount,1);
+  b.post('renamePanel',{password:'C0ff33',panelId:id,title:'Renamed'});
+  assert.equal(b.post('loadPanel',{password:'C0ff33',panelId:id}).collaboration.panel.title,'Renamed');
+  assert.equal(b.post('loadPanel',{password:'C0ff33',panelId:id}).collaboration.panel.coffees[0].evaluations.length,120);
+  b.post('hidePanel',{password:'C0ff33',panelId:id});assert.equal(b.post('listPanels',{password:'C0ff33'}).collaboration.panels.length,0);
+  const small=b.post('savePanel',{password:'C0ff33',panel:big(2)}).collaboration.panelId;
+  assert.equal(b.tables.get('Osito Panel Reports').rows[2][header.indexOf('Data 2')],'');
+  assert.equal(b.post('loadPanel',{password:'C0ff33',panelId:small}).collaboration.panel.coffees[0].evaluations.length,2);
+  assert.match(b.post('savePanel',{password:'C0ff33',panel:big(600)}).collaborationError,/too large/);
 });
 
 test('existing Panel rows gain readable summaries without changing the snapshot or unrelated cells',()=>{
