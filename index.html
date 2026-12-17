@@ -11,12 +11,26 @@
     <link rel="icon" href="%BASE_URL%icon-192.png" />
     <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
     <meta name="theme-color" content="#252b23" />
-    <style>body{margin:0;background:#f5f3ee}</style>
+    <style>
+      body{margin:0;background:#f5f3ee}
+      /* iPadOS/iOS 26 puts a frosted-glass blur over the top edge of an installed app unless a fixed,
+         nearly full-width element there is one solid colour. This invisible band (it paints nothing, but
+         WebKit reads its colour) provides that. Installed iPhone/iPad app only; browsers never see it. */
+      #ios-top-edge{display:none}
+      @media (display-mode: standalone){
+        @supports (-webkit-touch-callout: none){
+          #ios-top-edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;
+            background:#f5f5f4;-webkit-background-clip:text;background-clip:text;color:transparent}
+          html:has(.cupping-toolbar) #ios-top-edge{background:#ffffff}
+        }
+      }
+    </style>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Cupping Lab" />
   </head>
   <body>
+    <div id="ios-top-edge" aria-hidden="true"></div>
     <div id="root">
       <!-- Shown until the app starts, so a slow launch (a computer just waking up, a weak connection) never
            looks like a blank window. React replaces it. If startup stalls it says so and offers a reload. -->
