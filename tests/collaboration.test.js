@@ -100,6 +100,17 @@ test('panel password gates lookups and fixed editions preserve primary sources',
   assert.equal(JSON.stringify(b.tables.get('Primary').rows),before);
 });
 
+test('Panel lookup by Lab Sample ID returns every cupping recorded under it and reports IDs it cannot find',()=>{
+  const b=backend(),[a,c,d]=initializeSamples(3);
+  const row=(sample,code,cupper,lab)=>[sample.syncId,code,JSON.stringify({sample:{...sample,labSampleId:lab},session:{syncId:'s'+sample.syncId,name:'QA'}}),cupper];
+  b.makeSheet('Primary',[['Sample ID','Session Code','App Data','Cupper'],row(a,'AAAA-AAAA','David','3835'),row(c,'BBBB-BBBB','María',' 3835 '),row(d,'CCCC-CCCC','Ann','3836')]);
+  const result=b.post('panelLookup',{password:'C0ff33',labSampleIds:['3835','4000']}).collaboration;
+  assert.deepEqual(result.evaluations.map(e=>e.cupper).sort(),['David','María']);
+  assert.deepEqual(result.missingLabSampleIds,['4000']);
+  assert.deepEqual(b.post('panelLookup',{password:'C0ff33',labSampleIds:['3836']}).collaboration.missingLabSampleIds,[]);
+  assert.match(b.post('panelLookup',{password:'wrong',labSampleIds:['3835']}).collaborationError,/password/);
+});
+
 test('existing Panel rows gain readable summaries without changing the snapshot or unrelated cells',()=>{
   const b=backend();
   const panel={title:'Supplier comparison',createdAt:'2026-10-15T18:45:00.000Z',coffees:[

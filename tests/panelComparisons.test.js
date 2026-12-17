@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCoffeeComparisons, planCoffeeComparisons, suggestSessionComparisons } from '../src/lib/panelComparisons.js';
+import { parseCoffeeComparisons, parseLabSampleIds, planCoffeeComparisons, planLabSampleGroups, suggestSessionComparisons } from '../src/lib/panelComparisons.js';
 
 test('two cuppers and five coffees produce five ordered comparisons, not one combined coffee', () => {
   const text=Array.from({length:5},(_,i)=>`david-${i+1}, maria-${i+1}`).join('\n');
@@ -82,4 +82,26 @@ test('panel reports show Sample Type only when the cuppings agree on it', async 
   assert.equal(sharedSampleType([ev('Arrival', '7385'), ev('', '7385')]), 'Arrival', 'blank is fine for the same sample');
   assert.equal(sharedSampleType([ev(''), ev('')]), '');
   assert.equal(sharedSampleType([ev('Arrival'), { cupper: 'x' }]), '');
+});
+
+test('Lab Sample IDs can be separated by new lines, commas, semicolons or spaces, with repeats dropped', () => {
+  assert.deepEqual(parseLabSampleIds('3835\n3836, 3837;3838   3835\r\n 3839 '), ['3835', '3836', '3837', '3838', '3839']);
+  assert.deepEqual(parseLabSampleIds('ab1 AB1'), ['ab1']);
+  assert.throws(() => parseLabSampleIds(' , \n '), /at least one Lab Sample ID/);
+});
+
+test('each Lab Sample ID becomes one coffee holding all its cuppings, and problems are reported', () => {
+  const evaluation = (id, cupper, labSampleId, extra = {}) => ({ id, cupper, sample: { labSampleId, lotName: extra.lot || '', ositoId: extra.osito || '' } });
+  const evaluations = [
+    evaluation('a', 'Ann', '3835', { lot: 'Mutana' }), evaluation('b', 'Bob', ' 3835 '), evaluation('c', 'Ann', '3835'),
+    evaluation('d', 'Ann', '3836', { osito: '488.26' }), evaluation('e', 'Bob', '9999')
+  ];
+  const plan = planLabSampleGroups(['3835', '3836', '4000'], evaluations);
+  assert.equal(plan.groups.length, 2);
+  assert.deepEqual(plan.groups[0].ids, ['a', 'b', 'c']);
+  assert.equal(plan.groups[0].name, 'Mutana');
+  assert.equal(plan.groups[1].name, '488.26');
+  assert.deepEqual(plan.missing, ['4000']);
+  assert.deepEqual(plan.repeats, ['Ann cupped 3835 2 times']);
+  assert.deepEqual(plan.summaries, ['3835: 3 cuppings from 2 cuppers', '3836: 1 cupping from 1 cupper']);
 });

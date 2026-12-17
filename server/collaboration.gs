@@ -218,26 +218,43 @@ function collabLookup_(body) {
   const password = PropertiesService.getScriptProperties().getProperty('OSITO_PANEL_PASSWORD') || 'C0ff33';
   if (body.password !== password) throw new Error('Incorrect Panel Report password.');
   const ids = (body.sampleIds || []).map(String), codes = (body.sessionCodes || []).map(collabCode_);
-  if (ids.length + codes.length > 60) throw new Error('Look up at most 60 identifiers at a time.');
+  // Lab Sample IDs (the number shared by every cupper's cupping of one physical sample) pull in every cupping recorded under them.
+  const labIds = (body.labSampleIds || []).map(id => String(id).trim().toLowerCase()).filter(Boolean);
+  if (ids.length + codes.length + labIds.length > 60) throw new Error('Look up at most 60 identifiers at a time.');
   const rows = cuppingSheet_().getDataRange().getValues(), headers = rows.shift(), col = name => headers.indexOf(name);
   const evaluations = [];
+  const foundLabIds = new Set();
   rows.forEach(row => {
-    if (!ids.includes(String(row[col('Sample ID')])) && !codes.includes(collabCode_(row[col('Session Code')]))) return;
+    let wanted = ids.includes(String(row[col('Sample ID')])) || codes.includes(collabCode_(row[col('Session Code')]));
+    if (!wanted && labIds.length) {
+      // Cheap text check first so only plausible rows are parsed; the exact match is on the parsed Lab Sample ID below.
+      const raw = String(row[col('App Data')]).toLowerCase();
+      wanted = labIds.some(id => raw.indexOf(id) > -1);
+    }
+    if (!wanted) return;
     const data = JSON.parse(row[col('App Data')]);
     const sample = data.sample;
+    if (!ids.includes(String(row[col('Sample ID')])) && !codes.includes(collabCode_(row[col('Session Code')]))) {
+      const lab = String(sample.labSampleId == null ? '' : sample.labSampleId).trim().toLowerCase();
+      if (!lab || labIds.indexOf(lab) < 0) return;
+      foundLabIds.add(lab);
+    }
     evaluations.push({ id: sample.syncId, source: 'primary', sample, cupper: row[col('Cupper')] || sample.cupper || data.session.cupper || 'Unnamed cupper', sessionName: data.session.name || '', date: data.session.startTime || data.session.date || '', sessionCode: row[col('Session Code')] || '', sourceSessionId: data.session.syncId, position: Number.isInteger(data.position) ? data.position : null });
   });
   const invitations = collabRows_('invites'), sharedCoffees = collabRows_('coffees');
   const selectedSessions = new Set(evaluations.map(e=>e.sourceSessionId));
   collabRows_('entries').forEach(({id,data}) => {
     const invitation = invitations.find(row=>row.id===data.code)?.data;
-    if (!ids.includes(id) && !codes.includes(collabCode_(data.code)) && !(codes.length && selectedSessions.has(invitation?.sourceSessionId))) return;
     const coffee = sharedCoffees.find(row=>row.data.code === data.code && row.data.sample.syncId === data.sampleId);
+    const lab = coffee ? String(coffee.data.sample.labSampleId == null ? '' : coffee.data.sample.labSampleId).trim().toLowerCase() : '';
+    const labMatch = !!lab && labIds.indexOf(lab) > -1;
+    if (!ids.includes(id) && !codes.includes(collabCode_(data.code)) && !(codes.length && selectedSessions.has(invitation?.sourceSessionId)) && !labMatch) return;
+    if (labMatch) foundLabIds.add(lab);
     if (coffee) evaluations.push({ id, source: 'shared', sample: coffee.data.sample, ...collabPublicEntry_(data), sessionCode: data.code, position: Number.isInteger(coffee.data.position) ? coffee.data.position + 1 : null });
   });
   if (evaluations.length > 60 || JSON.stringify(evaluations).length > 85000) throw new Error('Too many evaluations. Look up fewer samples.');
   const foundIds = new Set(evaluations.map(e=>e.id));
-  return { evaluations, missingSampleIds: ids.filter(id=>!foundIds.has(id)), missingSessionCodes: codes.filter(code=>!evaluations.some(e=>collabCode_(e.sessionCode)===code)) };
+  return { evaluations, missingLabSampleIds: labIds.filter(id => !foundLabIds.has(id)), missingSampleIds: ids.filter(id=>!foundIds.has(id)), missingSessionCodes: codes.filter(code=>!evaluations.some(e=>collabCode_(e.sessionCode)===code)) };
 }
 function collaborationPost_(body) {
   const requestId = body.requestId;

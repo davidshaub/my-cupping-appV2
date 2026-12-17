@@ -90,3 +90,36 @@ export function suggestSessionComparisons(records) {
   }
   return { groups: [...grouped.values()], warning };
 }
+
+// Lab Sample IDs pasted separated by new lines, commas, semicolons or spaces. Duplicates (ignoring case)
+// are dropped; the first spelling wins.
+export function parseLabSampleIds(text) {
+  const seen = new Set(), ids = [];
+  for (const token of String(text ?? '').split(/[\s,;]+/)) {
+    const id = token.trim();
+    if (!id || seen.has(id.toLowerCase())) continue;
+    seen.add(id.toLowerCase()); ids.push(id);
+  }
+  if (!ids.length) throw new Error('Paste at least one Lab Sample ID.');
+  return ids;
+}
+
+const labKey = value => String(value ?? '').trim().toLowerCase();
+
+// One coffee per Lab Sample ID, holding every cupping recorded under it. `missing` lists IDs with no
+// cuppings; `repeats` notes cuppers who cupped the same Lab Sample ID more than once (extras can be left
+// out in the report's advanced options), so the averages never include a repeat unnoticed.
+export function planLabSampleGroups(labIds, evaluations) {
+  const groups = [], missing = [], repeats = [], summaries = [];
+  for (const labId of labIds) {
+    const matches = (evaluations || []).filter(evaluation => labKey(evaluation?.sample?.labSampleId) === labKey(labId));
+    if (!matches.length) { missing.push(labId); continue; }
+    const sample = matches[0].sample;
+    groups.push({ id: crypto.randomUUID(), name: sample.lotName || sample.ositoId || `Lab Sample ${labId}`, sample, ids: matches.map(match => match.id), summary: '' });
+    const cuppers = new Map();
+    matches.forEach(match => cuppers.set(match.cupper, (cuppers.get(match.cupper) || 0) + 1));
+    summaries.push(`${labId}: ${matches.length} ${matches.length === 1 ? 'cupping' : 'cuppings'} from ${cuppers.size} ${cuppers.size === 1 ? 'cupper' : 'cuppers'}`);
+    cuppers.forEach((count, cupper) => { if (count > 1) repeats.push(`${cupper} cupped ${labId} ${count} times`); });
+  }
+  return { groups, missing, repeats, summaries };
+}
