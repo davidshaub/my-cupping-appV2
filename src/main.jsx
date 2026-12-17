@@ -39,6 +39,9 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   });
 }
 
+// The app started, so a future stalled launch may auto-reload once again (see index.html).
+try { sessionStorage.removeItem('boot-reloaded'); } catch { /* storage unavailable */ }
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />

@@ -11,12 +11,43 @@
     <link rel="icon" href="%BASE_URL%icon-192.png" />
     <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
     <meta name="theme-color" content="#252b23" />
+    <style>body{margin:0;background:#f5f3ee}</style>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Cupping Lab" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app starts, so a slow launch (a computer just waking up, a weak connection) never
+           looks like a blank window. React replaces it. If startup stalls it says so and offers a reload. -->
+      <div id="boot-splash" role="status" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-family:system-ui,-apple-system,sans-serif;color:#252b23;text-align:center;padding:24px">
+        <div style="font-size:12px;letter-spacing:.25em;text-transform:uppercase;font-weight:700">Osito Cupping Lab</div>
+        <div id="boot-splash-text" style="font-size:14px;color:#65685f">Loading…</div>
+        <button id="boot-splash-reload" type="button" onclick="location.reload()" style="display:none;margin-top:6px;padding:11px 18px;border:1px solid #cfcdc4;border-radius:8px;background:#fff;color:#252b23;font-size:14px;cursor:pointer">Reload</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var splash = function () { return document.getElementById('boot-splash'); };
+        var stalled = function (message) {
+          if (!splash()) return;
+          document.getElementById('boot-splash-text').textContent = message;
+          document.getElementById('boot-splash-reload').style.display = 'inline-block';
+        };
+        // One automatic reload if the app still hasn't started, in case the first attempt simply got stuck.
+        setTimeout(function () {
+          if (!splash()) return;
+          stalled('Taking longer than usual…');
+          try {
+            if (!sessionStorage.getItem('boot-reloaded')) { sessionStorage.setItem('boot-reloaded', '1'); setTimeout(function () { if (splash()) location.reload(); }, 4000); }
+          } catch (e) { /* storage unavailable: the Reload button is still there */ }
+        }, 8000);
+        // A script that fails to download (dropped connection) fires an error on the script itself.
+        window.addEventListener('error', function (event) {
+          if (event.target && event.target.tagName === 'SCRIPT') stalled('Couldn’t finish loading.');
+        }, true);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
