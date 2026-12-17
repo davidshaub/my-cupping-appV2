@@ -8,7 +8,7 @@ const PREFETCH_COUNT = 3;
 // Osito Mode: saved Panel Reports as a simple searchable list (name, date, coffees) - no long IDs.
 // Speed: the list and opened reports are kept on this device (panelCache), so they appear instantly and
 // refresh quietly; rename/remove update the screen at once and save in the background (undone on failure).
-export default function PanelReportsList({ password, onOpen }) {
+export default function PanelReportsList({ password, onOpen, onNew, onRecallById }) {
   const [reports, setReports] = useState(null), [query, setQuery] = useState(''), [error, setError] = useState('');
   const [busyId, setBusyId] = useState(''), [renaming, setRenaming] = useState(null), [confirmHide, setConfirmHide] = useState('');
   const live = useRef(true), edits = useRef(0), prefetching = useRef(new Set()), listRef = useRef(null);
@@ -87,13 +87,13 @@ export default function PanelReportsList({ password, onOpen }) {
 
   const visible = reports ? filterPanelReports(reports, query) : [];
   return <div className="collab-panel-list">
-    <h1>Panel Reports</h1>
+    <div className="collab-row"><h1>Panel Reports</h1><div className="collab-actions"><button type="button" className="collab-primary" onClick={onNew}>+ New report</button><button type="button" onClick={onRecallById}>Open by Report ID</button></div></div>
     <div className="collab-search">
       <input type="search" aria-label="Search Panel Reports" placeholder="Search by name, coffee, Osito ID or cupper" value={query} onChange={event => setQuery(event.target.value)} />
     </div>
     {error && <p className="collab-error" role="alert">{error}</p>}
     {!reports && !error && <p className="collab-muted" role="status">Loading reports…</p>}
-    {reports && !reports.length && <p className="collab-muted">No saved Panel Reports yet. Build one from Settings → Panel Reports.</p>}
+    {reports && !reports.length && <p className="collab-muted">No saved Panel Reports yet. Tap “+ New report” to build one.</p>}
     {reports && reports.length > 0 && !visible.length && <p className="collab-muted">No reports match “{query}”.</p>}
     <ul>
       {visible.map(report => {

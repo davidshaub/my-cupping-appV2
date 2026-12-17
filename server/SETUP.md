@@ -113,7 +113,7 @@ Settings → Your shared cuppings. Keep that browser's site data to retain host 
 Guests also need their original browser/site data to edit previous entries. No login
 is needed. A code/link grants participation, not host control or other guests' editing.
 
-The Panel composer lives under **Settings → Panel Report**. Opening it shows a modal
+Panel Reports exist only in Osito Mode: the home screen shows a **Panel Reports** button, and the Panel composer is opened with **+ New report** on that screen. Settings has no Panel Reports entry. Opening it shows a modal
 password prompt. An immediate local SHA-256 comparison opens the composer without a
 Google round trip; every evaluation lookup and edition save/load still checks the
 password independently in Apps Script. The local check is a convenience gate, not
